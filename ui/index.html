@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>A/B Test Helper</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main>
+    <h1>A/B Assignment Helper</h1>
+    <p class="note">
+      Optional local helper for Release 1. The core engine is Python-only;
+      this page does not connect to a server.
+    </p>
+
+    <label for="experimentId">Experiment ID</label>
+    <input id="experimentId" type="text" value="homepage_cta" />
+
+    <label for="userId">User ID</label>
+    <input id="userId" type="text" value="user-123" />
+
+    <label for="weights">Variant weights (name:weight, comma-separated)</label>
+    <input id="weights" type="text" value="A:50, B:30, C:20" />
+
+    <button id="assignBtn" type="button">Preview assignment</button>
+    <pre id="result"></pre>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

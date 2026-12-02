@@ -1,0 +1,73 @@
+:root {
+  color-scheme: light;
+  --bg: #f6f3ee;
+  --ink: #1c1a16;
+  --accent: #0f6a5a;
+  --card: #fffdf8;
+  --line: #d9d2c5;
+  font-family: "Segoe UI", Tahoma, sans-serif;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(circle at top left, #e7f2ee, transparent 40%),
+    linear-gradient(180deg, #f6f3ee, #efe8dc);
+  color: var(--ink);
+  min-height: 100vh;
+}
+
+main {
+  max-width: 40rem;
+  margin: 3rem auto;
+  padding: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+h1 {
+  margin-top: 0;
+  font-size: 1.6rem;
+}
+
+.note {
+  color: #5c564c;
+  line-height: 1.4;
+}
+
+label {
+  display: block;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.35rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+
+button {
+  margin-top: 1.25rem;
+  background: var(--accent);
+  color: white;
+  border: 0;
+  border-radius: 8px;
+  padding: 0.7rem 1rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+pre {
+  margin-top: 1rem;
+  padding: 0.9rem;
+  background: #1c1a16;
+  color: #f4efe6;
+  border-radius: 8px;
+  overflow: auto;
+}
