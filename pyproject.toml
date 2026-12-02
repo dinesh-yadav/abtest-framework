@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "abtest-framework"
-version = "0.1.0"
+version = "0.2.0"
 description = "Lightweight high-performance A/B testing framework for Python"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.9"
 authors = [{ name = "abtest-framework contributors" }]
-keywords = ["ab-testing", "experiments", "feature-flags", "assignment"]
+keywords = ["ab-testing", "experiments", "feature-flags", "assignment", "monte-carlo"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -27,6 +27,9 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0", "pytest-benchmark>=4.0"]
+
+[project.scripts]
+abtest-plan = "abtest.cli_plan:main"
 
 [project.urls]
 Homepage = "https://github.com/example/abtest-framework"

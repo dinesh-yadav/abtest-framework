@@ -12,6 +12,9 @@ venv/
 .env
 .abtest_data/
 examples/.example_data/
+examples/.example_data_r2/
+*.sqlite3
+*.sqlite3-*
 .coverage
 htmlcov/
 .DS_Store

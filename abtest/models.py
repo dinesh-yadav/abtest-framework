@@ -8,7 +8,12 @@ from typing import Any
 
 
 class ExperimentStatus(str, Enum):
-    """Lifecycle states for an experiment."""
+    """Lifecycle states for an experiment.
+
+    Legacy v0.1.0 JSON configs use the same string values
+    (``draft``, ``running``, ``paused``, ``completed``) and remain readable.
+    Unknown status strings raise ``ValueError`` on load.
+    """
 
     DRAFT = "draft"
     RUNNING = "running"

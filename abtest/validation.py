@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Sequence
 
 from abtest.exceptions import InvalidConfigurationError
@@ -27,7 +28,13 @@ def validate_variants(variants: Sequence[Variant] | Sequence[dict]) -> list[Vari
         elif isinstance(item, dict):
             if "name" not in item or "weight" not in item:
                 raise InvalidConfigurationError("each variant requires name and weight")
-            variant = Variant(name=str(item["name"]), weight=float(item["weight"]))
+            try:
+                weight = float(item["weight"])
+            except (TypeError, ValueError) as exc:
+                raise InvalidConfigurationError(
+                    f"variant weight must be a finite number: {item.get('name')}"
+                ) from exc
+            variant = Variant(name=str(item["name"]), weight=weight)
         else:
             raise InvalidConfigurationError("variants must be Variant instances or dicts")
 
@@ -35,13 +42,17 @@ def validate_variants(variants: Sequence[Variant] | Sequence[dict]) -> list[Vari
             raise InvalidConfigurationError("variant name must be a non-empty string")
         if variant.name in seen:
             raise InvalidConfigurationError(f"duplicate variant name: {variant.name}")
+        if not math.isfinite(variant.weight):
+            raise InvalidConfigurationError(
+                f"variant weight must be a finite number: {variant.name}"
+            )
         if variant.weight < 0:
             raise InvalidConfigurationError(f"variant weight must be >= 0: {variant.name}")
         seen.add(variant.name)
         normalized.append(variant)
 
     total = sum(variant.weight for variant in normalized)
-    if total <= 0:
-        raise InvalidConfigurationError("total variant weight must be positive")
+    if not math.isfinite(total) or total <= 0:
+        raise InvalidConfigurationError("total variant weight must be a positive finite number")
 
     return normalized

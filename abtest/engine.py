@@ -3,15 +3,27 @@
 from __future__ import annotations
 
 import threading
+
 from abtest.exceptions import (
     ExperimentNotFoundError,
     ExperimentNotRunningError,
     InvalidConfigurationError,
+    StorageError,
 )
 from abtest.hashing import assign_variant
 from abtest.models import Experiment, ExperimentStatus, Variant
 from abtest.storage.base import StorageBackend
 from abtest.validation import validate_experiment_id, validate_variants
+
+# Statuses that mean the experiment has left draft at least once.
+# Variant names/order/weights are frozen from the first start onward,
+# including while paused. Legacy v0.1.0 JSON files use the same status
+# strings (draft/running/paused/completed) and remain readable.
+_STARTED_STATUSES = {
+    ExperimentStatus.RUNNING,
+    ExperimentStatus.PAUSED,
+    ExperimentStatus.COMPLETED,
+}
 
 
 class ExperimentEngine:
@@ -40,18 +52,21 @@ class ExperimentEngine:
         if not isinstance(name, str) or not name.strip():
             raise InvalidConfigurationError("experiment name must be a non-empty string")
         normalized = validate_variants(variants)
+        experiment = Experiment(
+            id=experiment_id,
+            name=name.strip(),
+            variants=normalized,
+            status=ExperimentStatus.DRAFT,
+            metadata=dict(metadata or {}),
+        )
 
         with self._lock:
             if experiment_id in self._cache or self._storage.load(experiment_id) is not None:
                 raise InvalidConfigurationError(f"experiment already exists: {experiment_id}")
-            experiment = Experiment(
-                id=experiment_id,
-                name=name.strip(),
-                variants=normalized,
-                status=ExperimentStatus.DRAFT,
-                metadata=dict(metadata or {}),
-            )
-            self._storage.save(experiment)
+            try:
+                self._storage.save(experiment)
+            except StorageError:
+                raise
             self._cache[experiment_id] = experiment.copy()
             return experiment.copy()
 
@@ -71,20 +86,32 @@ class ExperimentEngine:
         metadata: dict | None = None,
     ) -> Experiment:
         with self._lock:
-            experiment = self._require(experiment_id)
-            if experiment.status == ExperimentStatus.COMPLETED:
+            current = self._require(experiment_id).copy()
+            if current.status == ExperimentStatus.COMPLETED:
                 raise InvalidConfigurationError("completed experiments cannot be updated")
+
+            if variants is not None:
+                if current.status in _STARTED_STATUSES:
+                    raise InvalidConfigurationError(
+                        "variant names, order, and weights are frozen after an "
+                        "experiment first starts (including while paused)"
+                    )
+                current.variants = validate_variants(variants)
+
             if name is not None:
                 if not isinstance(name, str) or not name.strip():
                     raise InvalidConfigurationError("experiment name must be a non-empty string")
-                experiment.name = name.strip()
-            if variants is not None:
-                experiment.variants = validate_variants(variants)
+                current.name = name.strip()
             if metadata is not None:
-                experiment.metadata = dict(metadata)
-            self._storage.save(experiment)
-            self._cache[experiment_id] = experiment.copy()
-            return experiment.copy()
+                current.metadata = dict(metadata)
+
+            try:
+                self._storage.save(current)
+            except StorageError:
+                # Cache still holds the previous configuration.
+                raise
+            self._cache[experiment_id] = current.copy()
+            return current.copy()
 
     def start_experiment(self, experiment_id: str) -> Experiment:
         return self._set_status(
@@ -112,7 +139,7 @@ class ExperimentEngine:
         )
 
     def get_variant(self, experiment_id: str, user_id: str) -> str:
-        """Assign a variant without touching storage when cache is warm."""
+        """Assign a variant without storage writes, events, or simulation work."""
         if not isinstance(user_id, str) or not user_id:
             raise InvalidConfigurationError("user_id must be a non-empty string")
 
@@ -125,7 +152,6 @@ class ExperimentEngine:
                     f"experiment '{experiment_id}' is {experiment.status.value}; "
                     "assignments are only available while running"
                 )
-            # Snapshot fields used by hashing while holding the lock briefly.
             variants = experiment.variants
             exp_id = experiment.id
 
@@ -142,16 +168,19 @@ class ExperimentEngine:
         allowed: set[ExperimentStatus],
     ) -> Experiment:
         with self._lock:
-            experiment = self._require(experiment_id)
-            if experiment.status not in allowed:
+            current = self._require(experiment_id).copy()
+            if current.status not in allowed:
                 raise InvalidConfigurationError(
                     f"cannot move experiment '{experiment_id}' from "
-                    f"{experiment.status.value} to {status.value}"
+                    f"{current.status.value} to {status.value}"
                 )
-            experiment.status = status
-            self._storage.save(experiment)
-            self._cache[experiment_id] = experiment.copy()
-            return experiment.copy()
+            current.status = status
+            try:
+                self._storage.save(current)
+            except StorageError:
+                raise
+            self._cache[experiment_id] = current.copy()
+            return current.copy()
 
     def _require(self, experiment_id: str) -> Experiment:
         experiment = self._cache.get(experiment_id)
